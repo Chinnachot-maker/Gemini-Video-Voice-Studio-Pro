@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#18181d"/>
+      <stop offset="100%" stop-color="#09090b"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded Dark Studio Base (Safe padding for maskable icon) -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)"/>
+  <rect x="18" y="18" width="476" height="476" rx="98" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="6"/>
+  <!-- Play Triangle -->
+  <path d="M162 156 C162 142 177 134 189 141 L306 212 C317 219 317 235 306 242 L189 313 C177 320 162 312 162 298 Z" fill="url(#accentGrad)"/>
+  <!-- Audio Waveform Bars -->
+  <rect x="342" y="176" width="22" height="102" rx="11" fill="#38bdf8"/>
+  <rect x="378" y="146" width="22" height="162" rx="11" fill="#6366f1"/>
+  <rect x="414" y="192" width="22" height="70" rx="11" fill="#a5b4fc"/>
+  <!-- Bottom Timeline Accent Bar -->
+  <rect x="136" y="366" width="240" height="14" rx="7" fill="#22222a"/>
+  <rect x="136" y="366" width="144" height="14" rx="7" fill="url(#accentGrad)"/>
+  <circle cx="280" cy="373" r="12" fill="#f4f4f5"/>
+</svg>

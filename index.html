@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Gemini Video & Voice Studio Pro v3.0.1</title>
+  <title>Gemini Video & Voice Studio Pro v3.0.2</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1080,7 +1080,7 @@
     <div class="topbar-left">
       <div class="brand-icon" aria-hidden="true">GS</div>
       <input type="text" id="projectTitleInput" class="project-title-input" value="My_AI_Short_Clip" aria-label="ชื่อโปรเจกต์" placeholder="ชื่อโปรเจกต์..." />
-      <span class="version-pill" id="appVersionBadge">v3.0.1</span>
+      <span class="version-pill" id="appVersionBadge">v3.0.2</span>
       <span class="autosave-dot-wrap hide-mobile" title="สถานะการบันทึกอัตโนมัติ">
         <span class="autosave-dot" id="autosaveDot"></span>
         <span id="autosaveStatus">บันทึกแล้ว</span>
@@ -1833,7 +1833,7 @@
             <div class="row-2">
               <div class="field">
                 <label>เวอร์ชันที่ใช้งานอยู่</label>
-                <input type="text" id="currentVersionInput" value="3.0.1" readonly />
+                <input type="text" id="currentVersionInput" value="3.0.2" readonly />
               </div>
               <div class="field">
                 <label for="updateChannel">ช่องทางอัปเดต</label>
@@ -1859,6 +1859,7 @@
               </div>
             </div>
             <ul style="margin:0; padding-left:18px; font-size:12.5px; color:var(--muted); display:flex; flex-direction:column; gap:8px;">
+              <li><strong style="color:var(--ink);">v3.0.2</strong> — แก้ปัญหาเสียงพากย์ Web Speech เงียบ (หน่วงจังหวะหลัง cancel() และสลับเป็นเสียงภาษาไทย th-TH อัตโนมัติเมื่อบทเป็นภาษาไทย), แจ้งเตือนเมื่อลืมพิมพ์บทในแท็บ "ซับ", และแก้ปุ่ม "ฟังเสียงจริง" บนมือถือให้รอ AudioContext.resume() พร้อมระบบสำรอง HTML5 Audio</li>
               <li><strong style="color:var(--ink);">v3.0.1</strong> — ล็อก Inspector และ saveCurrentScene() ระหว่างกำลังเรนเดอร์, ลดอาการหน่วงตอนลากแถบเสียง bgmVolSlider ด้วยการอัปเดตเฉพาะป้ายแทร็ก A2 BGM แบบเบาๆ, เพิ่ม Drag-Scrubbing บน Time Ruler รองรับเมาส์และนิ้วผ่าน Pointer Events พร้อม touch-action: none, และปรับคีย์ลัด Space ให้รอ document.fonts.ready ก่อนเริ่มเล่น</li>
               <li><strong style="color:var(--ink);">v3.0.0 (Modern Studio UI)</strong> — ยกเครื่องหน้าจอเป็น Pro Dark NLE Studio Layout (3-Zone Desktop + CapCut Bottom Nav มือถือ), แยก Inspector เป็น 4 แท็บย่อย (สื่อ / เสียง / ซับ / Prompt), เพิ่ม Multi-Track Timeline (V1 ฉาก + T1 ซับ + A1 เสียง + A2 BGM + Time Ruler + Playhead + ซูม), ไอคอน Inline SVG, ตัวเลขแบบ tabular-nums, คีย์ลัดตัดต่อ (Space, ArrowLeft/Right, Shift+Arrow, Home, M, Escape), ล็อก Seek Bar และอัปโหลดสื่อขณะเรนเดอร์, และ Toast แจ้งเตือนครบทุกจุด</li>
               <li><strong style="color:var(--ink);">v2.1.0</strong> — เพิ่ม Toast Notification, แถบ Seek Bar, Thumbnail บนการ์ดไทม์ไลน์, กล่องยืนยัน, AI Tool Tag, Copy Prompt 1 บรรทัด, Subtitle Mode, Caption &amp; Hashtags และ Resync วิดีโอเมื่อ drift &gt; 0.35s</li>
@@ -1910,7 +1911,7 @@
     // =========================================================================
     // CONSTANTS & STATE (KEEP STORAGE_KEY & IDB_NAME UNCHANGED FOR DATA SAFETY)
     // =========================================================================
-    const APP_VERSION = '3.0.1';
+    const APP_VERSION = '3.0.2';
     const STORAGE_KEY = 'gs_pro_project_v2';
     const IDB_NAME = 'GeminiStudioMediaDB';
     const IDB_STORE = 'mediaBlobs';
@@ -2344,6 +2345,7 @@
 
     function stopAllAudioNodes() {
       stopSceneAudioNodes();
+      if (_previewAudioEl) { try { _previewAudioEl.pause(); _previewAudioEl.currentTime = 0; } catch (_) {} }
       if (runtime.bgmSource) {
         try { runtime.bgmSource.stop(); } catch (_) {}
         try { runtime.bgmSource.disconnect(); } catch (_) {}
@@ -2461,13 +2463,32 @@
     }
 
     // =========================================================================
-    // WEB SPEECH PREVIEW
+    // WEB SPEECH PREVIEW (v3.0.2 — FIX SILENT TTS & THAI VOICE FALLBACK)
     // =========================================================================
     let availableVoices = [];
+    let _previewAudioEl = null;
+
+    function getThaiPreferredVoice(preferredName = '') {
+      if (!('speechSynthesis' in window)) return null;
+      const list = window.speechSynthesis.getVoices();
+      if (list && list.length) availableVoices = list;
+      if (preferredName) {
+        const exact = availableVoices.find(v => v.name === preferredName);
+        if (exact) return exact;
+      }
+      return (
+        availableVoices.find(v => /^th(-|_|$)/i.test(v.lang)) ||
+        availableVoices.find(v => /thai|ไทย|premwadee|niwat|kanya/i.test(v.name)) ||
+        availableVoices[0] ||
+        null
+      );
+    }
+
     function populateVoices() {
       if (!('speechSynthesis' in window)) return;
       availableVoices = window.speechSynthesis.getVoices();
       const select = document.getElementById('charVoiceSelect');
+      if (!select) return;
       if (!availableVoices.length) {
         select.innerHTML = '<option value="">เสียงมาตรฐานของเบราว์เซอร์</option>';
         return;
@@ -2477,7 +2498,11 @@
         const bTh = b.lang.toLowerCase().startsWith('th') ? 0 : (b.lang.toLowerCase().startsWith('en') ? 1 : 2);
         return aTh - bTh;
       });
+      const prevVal = select.value;
       select.innerHTML = sorted.map(v => `<option value="${escapeHtml(v.name)}">${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`).join('');
+      if (prevVal && sorted.some(v => v.name === prevVal)) {
+        select.value = prevVal;
+      }
     }
     if ('speechSynthesis' in window) {
       populateVoices();
@@ -2485,23 +2510,61 @@
     }
 
     function speakPreviewText(text, charId) {
-      if (!text || !('speechSynthesis' in window)) return;
+      const cleanText = String(text || '').trim();
+      if (!cleanText) {
+        showToast('กรุณาพิมพ์บทพากย์ในแท็บ "ซับ" ก่อนกดฟังพรีวิว', 'warn');
+        return;
+      }
+      if (!('speechSynthesis' in window)) {
+        showToast('เบราว์เซอร์นี้ไม่รองรับเสียงพรีวิว Web Speech', 'error');
+        return;
+      }
       try {
+        const freshVoices = window.speechSynthesis.getVoices();
+        if (freshVoices && freshVoices.length) availableVoices = freshVoices;
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        const ch = state.characters.find(c => c.id === charId);
-        if (ch) {
-          const voice = availableVoices.find(v => v.name === ch.voiceName);
-          if (voice) utter.voice = voice;
-          utter.pitch = ch.pitch || 1.0;
-          utter.rate = ch.rate || 1.0;
-          utter.lang = voice ? voice.lang : 'th-TH';
-        } else {
-          utter.lang = 'th-TH';
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
         }
-        window.speechSynthesis.speak(utter);
+        const utter = new SpeechSynthesisUtterance(cleanText);
+        const ch = state.characters.find(c => c.id === charId);
+        const hasThai = /[ก-๙]/.test(cleanText);
+        let chosenVoice = ch ? availableVoices.find(v => v.name === ch.voiceName) : null;
+
+        if (hasThai && (!chosenVoice || !/^th/i.test(chosenVoice.lang))) {
+          const thVoice = getThaiPreferredVoice();
+          if (thVoice && /^th/i.test(thVoice.lang)) {
+            chosenVoice = thVoice;
+          } else {
+            chosenVoice = null;
+          }
+        }
+        if (chosenVoice) {
+          utter.voice = chosenVoice;
+          utter.lang = chosenVoice.lang;
+        } else {
+          utter.lang = hasThai ? 'th-TH' : 'en-US';
+        }
+        utter.pitch = ch?.pitch || 1.0;
+        utter.rate = ch?.rate || 1.0;
+        utter.volume = 1.0;
+        utter.onerror = ev => {
+          if (ev.error !== 'canceled' && ev.error !== 'interrupted') {
+            addLog('WARN', 'SPEECH', 'เล่นเสียง Web Speech ไม่สำเร็จ: ' + ev.error);
+            showToast('ไม่สามารถเล่นเสียงพรีวิวได้ (' + ev.error + ')', 'warn');
+          }
+        };
+        setTimeout(() => {
+          try {
+            window.speechSynthesis.resume();
+            window.speechSynthesis.speak(utter);
+          } catch (e) {
+            addLog('WARN', 'SPEECH', 'Speech speak error: ' + e.message);
+          }
+        }, 60);
       } catch (err) {
         addLog('WARN', 'SPEECH', 'ไม่สามารถเล่นพรีวิว Web Speech: ' + err.message);
+        showToast('เล่นเสียงพรีวิวไม่สำเร็จ', 'error');
       }
     }
 
@@ -2662,7 +2725,7 @@
               color: palette[state.characters.length % palette.length],
               voiceLock: '',
               defaultFx: 'normal',
-              voiceName: availableVoices[0]?.name || '',
+              voiceName: getThaiPreferredVoice()?.name || '',
               pitch: 1.0,
               rate: 1.0
             };
@@ -3012,11 +3075,41 @@
       showToast('ลบเสียงพากย์แล้ว', 'info');
     });
 
-    document.getElementById('playSceneAudioBtn').addEventListener('click', () => {
+    document.getElementById('playSceneAudioBtn').addEventListener('click', async () => {
       const sc = state.scenes.find(s => s.id === state.selectedSceneId);
-      if (!sc || !sc.audioId) return;
+      if (!sc || !sc.audioId) {
+        showToast('ยังไม่มีไฟล์เสียงจริงในฉากนี้ กรุณาอัปโหลดหรืออัดไมค์ก่อน', 'warn');
+        return;
+      }
       stopAllAudioNodes();
-      playSceneRealAudio(sc, getAudioContext().destination);
+      const entry = runtime.mediaMap.get(sc.audioId);
+      if (!entry) {
+        showToast('ไม่พบข้อมูลไฟล์เสียงในหน่วยความจำ', 'error');
+        return;
+      }
+      try {
+        const ctx = getAudioContext();
+        if (ctx.state === 'suspended') {
+          await ctx.resume();
+        }
+        if (entry.audioBuffer) {
+          playSceneRealAudio(sc, ctx.destination);
+          showToast('กำลังเล่นเสียงพากย์จริง...', 'info');
+          return;
+        }
+      } catch (err) {
+        addLog('WARN', 'AUDIO', 'Web Audio playback fallback: ' + err.message);
+      }
+      if (entry.url) {
+        try {
+          _previewAudioEl = new Audio(entry.url);
+          await _previewAudioEl.play();
+          showToast('กำลังเล่นเสียงพากย์จริง...', 'info');
+        } catch (err) {
+          showToast('เบราว์เซอร์บล็อกการเล่นเสียง กรุณาแตะอีกครั้งหรือเช็กโหมดปิดเสียง', 'error');
+          addLog('ERROR', 'AUDIO', 'HTML5 Audio play error: ' + err.message);
+        }
+      }
     });
 
     document.getElementById('micRecordBtn').addEventListener('click', async () => {
@@ -3071,7 +3164,11 @@
     document.getElementById('testSceneVoiceBtn').addEventListener('click', () => {
       const text = document.getElementById('sceneDialogue').value.trim();
       const charId = document.getElementById('sceneCharSelect').value;
-      if (text) speakPreviewText(text, charId);
+      if (!text) {
+        showToast('ยังไม่มีบทพากย์ในฉากนี้ กรุณาพิมพ์ข้อความในแท็บ "ซับ" ก่อนครับ', 'warn');
+        return;
+      }
+      speakPreviewText(text, charId);
     });
 
     document.getElementById('deleteSceneBtn').addEventListener('click', () => deleteSceneById(state.selectedSceneId));
